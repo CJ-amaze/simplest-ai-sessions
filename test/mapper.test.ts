@@ -755,3 +755,18 @@ describe('adoptableAttachTerminals / containerGone (0.5.3 — 고스트 제거)'
     expect(containerGone(undefined, tmux, new Set())).toBe(false);
   });
 });
+
+describe('bindingMatchesProcess — 네이티브 바인딩 PID 재사용 방어', () => {
+  it('커맨드라인 id / 시작 시각 일치만 통과', async () => {
+    const { bindingMatchesProcess } = await import('../src/mapper');
+    const sid = '6dc00a60-6b18-4a81-94ad-734589104539';
+    const t = 1_794_354_546_000;
+    expect(bindingMatchesProcess({ command: `claude -n x --resume ${sid}`, startedAt: t - 9e9 }, { sessionId: sid })).toBe(true);
+    expect(bindingMatchesProcess({ command: 'claude -n x', startedAt: t }, { sessionId: sid, startedAt: t + 1_050 })).toBe(true);
+    // 같은 pid 를 나중에 받은 다른 claude — 바인딩이 프로세스보다 오래됨
+    expect(bindingMatchesProcess({ command: 'claude -n y', startedAt: t + 86_400_000 }, { sessionId: sid, startedAt: t })).toBe(false);
+    expect(bindingMatchesProcess({ command: 'vim', startedAt: t }, { sessionId: sid, startedAt: t })).toBe(false);
+    expect(bindingMatchesProcess({ command: 'claude -n x' }, { sessionId: sid, startedAt: t })).toBe(false);
+    expect(bindingMatchesProcess(undefined, { sessionId: sid })).toBe(false);
+  });
+});

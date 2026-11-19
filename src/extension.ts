@@ -3,10 +3,11 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { AdapterWatcher, claudeSpec, codexSpec } from './adapters/watcher';
+import { AdapterWatcher, claudeSpec, codexSpec, findClaudeTranscript } from './adapters/watcher';
 import { EVENTS_FILE, parseHookEventLine, parseStatusLine, STATUS_FILE } from './hooks/events';
 import { installHooks, removeHooks, statusShimPath, writeShim } from './hooks/installer';
 import {
+  bindingMatchesProcess,
   adoptableAttachTerminals, autoAttachTargets, containerGone, ENSURE_GRACE_MS, ensureDue, expandHome, findTmux,
   idleShellPids, ProcessMapper, reconcileSessions, tmuxRefKey, tmuxSessions,
 } from './mapper';
@@ -42,10 +43,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const statusTail = new TailReader();
   const mapper = new ProcessMapper();
   const codexWatcher = new AdapterWatcher(codexSpec(), tail, (p) => store.applyPatch(p));
-  const watchers = [
-    new AdapterWatcher(claudeSpec(), tail, (p) => store.applyPatch(p)),
-    codexWatcher,
-  ];
+  const claudeWatcher = new AdapterWatcher(claudeSpec(), tail, (p) => store.applyPatch(p));
+  const watchers = [claudeWatcher, codexWatcher];
 
   const provider = new SidebarProvider(
     store,
@@ -149,7 +148,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const drainEvents = poll('events', doDrain);
 
   // 프로세스 ↔ 터미널 매핑 (5s)
-  const doRemap = (): Promise<void> => refreshMapping(store, mapper, codexWatcher);
+  const doRemap = (): Promise<void> => refreshMapping(store, mapper, codexWatcher, claudeWatcher);
   const map = poll('map', doRemap, 60_000);
   let primed = false;
   const remap = (): void => { if (primed) void map(); };
@@ -269,7 +268,12 @@ interface NativeBinding {
   name?: string;
   nameSource?: 'user' | 'derived'; // user = `claude -n <이름>`; derived = cwd 등에서 파생
   tmux?: string; // "session:@window.%pane" — tmux 안에서 뜬 세션 (2.1.26x+)
+  startedAt?: number; // 세션 프로세스 시작 직후 기록되는 시각(ms) — PID 재사용 방어
 }
+
+/** transcript 를 못 찾은 세션 id → 마지막 조회 시각 (매 pass readdir 반복 방지) */
+const transcriptMissAt = new Map<string, number>();
+const TRANSCRIPT_MISS_RETRY_MS = 60_000;
 
 /**
  * Claude Code가 직접 기록하는 세션 상태 파일 (~/.claude/sessions/<pid>.json, v2.1.206+)
@@ -289,6 +293,7 @@ async function readNativeBindings(): Promise<Map<number, NativeBinding>> {
     try {
       const d = JSON.parse(await fs.promises.readFile(path.join(dir, name), 'utf8')) as {
         pid?: number; sessionId?: string; status?: string; name?: string; nameSource?: string; tmux?: string;
+        startedAt?: number;
       };
       if (typeof d.pid === 'number' && typeof d.sessionId === 'string') {
         map.set(d.pid, {
@@ -297,6 +302,7 @@ async function readNativeBindings(): Promise<Map<number, NativeBinding>> {
           name: typeof d.name === 'string' && d.name.length > 0 ? d.name : undefined,
           nameSource: d.nameSource === 'user' || d.nameSource === 'derived' ? d.nameSource : undefined,
           tmux: typeof d.tmux === 'string' && d.tmux.length > 0 ? d.tmux : undefined,
+          startedAt: typeof d.startedAt === 'number' ? d.startedAt : undefined,
         });
       }
     } catch {
@@ -577,7 +583,9 @@ async function closeIdleTerminals(
   }
 }
 
-async function refreshMapping(store: StateStore, mapper: ProcessMapper, codexWatcher: AdapterWatcher): Promise<void> {
+async function refreshMapping(
+  store: StateStore, mapper: ProcessMapper, codexWatcher: AdapterWatcher, claudeWatcher: AdapterWatcher,
+): Promise<void> {
   // grace 판정 기준 시각은 pass 시작 시각 — 스냅샷 후 lsof가 오래 걸려도 그 사이 등록된
   // 세션이 "grace 만료"로 오판되지 않도록 (스냅샷에 없는 프로세스의 세션 보호)
   const passStartedAt = Date.now();
@@ -607,11 +615,27 @@ async function refreshMapping(store: StateStore, mapper: ProcessMapper, codexWat
   for (const proc of snap.agents) cwdByPid.set(proc.pid, await mapper.cwdOf(proc.pid));
 
   const nativeBindings = await readNativeBindings();
+  // 살아 있는데 24시간 넘게 기록이 없는 Claude 세션은 파일 스캔에 안 잡힌다 → 바인딩의 sessionId 로 transcript 를 직접 찾는다
+  const staleTranscripts: string[] = [];
+  for (const [pid, nat] of nativeBindings) {
+    if (store.find(`claude:${nat.sessionId}`)) continue;
+    if (!bindingMatchesProcess(snap.byPid.get(pid), nat)) continue;
+    const missAt = transcriptMissAt.get(nat.sessionId);
+    if (missAt !== undefined && passStartedAt - missAt < TRANSCRIPT_MISS_RETRY_MS) continue;
+    const file = await findClaudeTranscript(nat.sessionId);
+    if (file) {
+      transcriptMissAt.delete(nat.sessionId);
+      staleTranscripts.push(file);
+    } else {
+      transcriptMissAt.set(nat.sessionId, passStartedAt);
+    }
+  }
   // No state mutation from an obsolete snapshot: claims and placeholders are
   // just as destructive as terminal disposal when a closed session reappears.
   if (!isCurrent()) return;
   // Resumed sessions may live outside today's/yesterday's directories.
   codexWatcher.trackFiles([...codexBindings.values()].flatMap((b) => b ? [b.filePath] : []));
+  claudeWatcher.trackFiles(staleTranscripts);
   const r = reconcileSessions({
     agents: snap.agents, byPid: snap.byPid, shellPids,
     sessions: store.all(), cwdByPid, nativeBindings, codexBindings, tmux,

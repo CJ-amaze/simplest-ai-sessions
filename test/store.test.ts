@@ -390,3 +390,28 @@ describe('remove (0.5.3 — 컨테이너 소멸 시 exited 카드 즉시 제거)
     expect(n).toBe(1);
   });
 });
+
+describe('placeholderTopic — 기록 없는 프로세스 문구', () => {
+  it('10분 전까지는 첫 질의 대기, 그 뒤는 실행 시간(사실만)', async () => {
+    const { placeholderTopic, PLACEHOLDER_WAITING } = await import('../src/store');
+    const now = 1_800_000_000_000;
+    expect(placeholderTopic(undefined, now)).toBe(PLACEHOLDER_WAITING);
+    expect(placeholderTopic(now - 9 * 60_000, now)).toBe(PLACEHOLDER_WAITING);
+    expect(placeholderTopic(now - 45 * 60_000, now)).toBe('No linked session log · running 45m');
+    expect(placeholderTopic(now - 5 * 3600_000, now)).toBe('No linked session log · running 5h');
+    expect(placeholderTopic(now - 7 * 86_400_000, now)).toBe('No linked session log · running 7d');
+  });
+
+  it('살아 있는 플레이스홀더가 10분 경계를 넘으면 문구가 바뀌고, 이름이 있으면 이름이 이긴다', async () => {
+    const { StateStore } = await import('../src/store');
+    const store = new StateStore();
+    const t0 = 1_800_000_000_000;
+    const o = { agent: 'codex' as const, pid: 42, parentKey: null, startedAt: t0 };
+    store.syncPlaceholders([o], t0 + 1_000);
+    expect(store.find('codex:pending-42')!.topic).toBe('Waiting for first query…');
+    store.syncPlaceholders([o], t0 + 11 * 60_000);
+    expect(store.find('codex:pending-42')!.topic).toBe('No linked session log · running 11m');
+    store.syncPlaceholders([{ ...o, topic: 'bg 작업' }], t0 + 12 * 60_000);
+    expect(store.find('codex:pending-42')!.topic).toBe('bg 작업');
+  });
+});

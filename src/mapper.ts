@@ -446,6 +446,20 @@ type ReconcileSession = Pick<
   | 'lastActivityAt' | 'processAlive' | 'registeredAt' | 'shellPid' | 'sessionSource'
 >;
 
+/** 네이티브 바인딩의 PID 재사용 방어 — 바인딩이 그 프로세스 시작 직후에 쓰인 것이어야 한다 (ps lstart 는 초 단위) */
+export const BINDING_START_SLACK_MS = 120_000;
+export function bindingMatchesProcess(
+  proc: Pick<ProcInfo, 'command' | 'startedAt'> | undefined,
+  binding: { sessionId: string; startedAt?: number },
+): boolean {
+  if (!proc) return false;
+  if (proc.command.includes(binding.sessionId)) return true; // --resume <id>·bg 세션 — 커맨드라인이 증명
+  if (detectAgent(proc.command) !== 'claude') return false;
+  if (proc.startedAt === undefined || binding.startedAt === undefined) return false;
+  const d = binding.startedAt - proc.startedAt;
+  return d > -5_000 && d < BINDING_START_SLACK_MS;
+}
+
 export interface ReconcileInput {
   agents: ProcInfo[];
   byPid: Map<number, ProcInfo>;
@@ -486,6 +500,7 @@ export interface ReconcileResult {
     agent: AgentKind; pid: number; terminalName?: string; shellPid?: number | null; tmux?: TmuxRef;
     parentKey: string | null;
     topic?: string; // 네이티브 바인딩의 세션 이름 — 있으면 "Waiting for first query…" 대신 표시
+    startedAt?: number; // 프로세스 시작 시각(ps lstart) — 오래 기록 없는 플레이스홀더의 문구용
   }>;
 }
 
@@ -722,6 +737,7 @@ export function reconcileSessions(input: ReconcileInput): ReconcileResult {
       ...locateTerminal(proc, placeholderShellPids?.get(proc.pid)),
       parentKey: parentOf(proc),
       topic: nativeBindings?.get(proc.pid)?.name,
+      ...(proc.startedAt !== undefined ? { startedAt: proc.startedAt } : {}),
     });
   }
 

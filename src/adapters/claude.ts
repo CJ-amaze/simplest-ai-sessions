@@ -30,6 +30,8 @@ export interface ClaudeAccum {
   lastWorkAt?: number;
   // Esc 중단 마커("[Request interrupted ...]") — Stop 훅이 발화하지 않는 턴 종료 신호
   lastInterruptAt?: number;
+  // usage 레코드를 한 번이라도 읽었는가 — 부트스트랩 창 확장의 종료 조건 (합계 0 도 유효하므로 별도 플래그)
+  usageSeen?: boolean;
 }
 
 export function newClaudeAccum(): ClaudeAccum {
@@ -164,6 +166,7 @@ export function applyClaudeLine(acc: ClaudeAccum, line: string): boolean {
       acc.cacheRead += cr;
       acc.cacheCreate += cc;
       acc.contextTokens = inp + cr + cc + out;
+      acc.usageSeen = true;
       changed = true;
     }
   }

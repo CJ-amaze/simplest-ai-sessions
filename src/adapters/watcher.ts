@@ -10,6 +10,10 @@ import type { CodexAccum } from './codex';
 
 export const RECENT_WINDOW_MS = 24 * 3600_000;
 export const BOOTSTRAP_BYTES = 256 * 1024;
+// resume 된 세션은 transcript 끝에 attachment·ledger 메타가 수백 KB 붙어 마지막 assistant 라인(모델·usage)이
+// 기본 창 밖에 놓인다(2026-11-19 실측 268~463 KB) → 못 찾으면 창을 단계적으로 넓혀 다시 읽는다.
+// 상한 16 MiB — transcript 는 GB 단위까지 커지므로 전체 읽기는 하지 않는다.
+export const BOOTSTRAP_WINDOWS = [BOOTSTRAP_BYTES, 2 * 1024 * 1024, 16 * 1024 * 1024];
 
 const UUID_RE = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/;
 
@@ -22,6 +26,27 @@ export interface AdapterSpec {
   /** 턴/승인 신호는 라인 자체 timestamp로 필드화 — 부트스트랩 replay에서도 실제 시각이
    *  보존되므로(과거 승인은 TTL로 소멸, 진행 중 턴은 복원) 별도 소거가 필요 없음 */
   toFields(acc: unknown, eventTime: number): SessionFields;
+  /** 있으면 tail 부트스트랩(BOOTSTRAP_WINDOWS) 대상 — false 를 돌려주면 더 넓은 창으로 다시 읽는다. 없으면 처음부터 전부 읽는다 */
+  bootstrapSatisfied?(acc: unknown): boolean;
+}
+
+const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * 세션 id 로 Claude transcript 경로 찾기 — 살아 있지만 24시간 넘게 기록이 없는 세션은 listFiles 에 안 잡혀
+ * 플레이스홀더 카드로 떨어진다. 네이티브 바인딩의 sessionId 로 직접 찾아 trackFiles 에 넘긴다.
+ */
+export async function findClaudeTranscript(
+  sessionId: string, root = join(homedir(), '.claude', 'projects'),
+): Promise<string | undefined> {
+  if (!SESSION_ID_RE.test(sessionId)) return undefined;
+  const dirs = await fs.readdir(root).catch(() => []);
+  for (const d of dirs) {
+    const p = join(root, d, `${sessionId}.jsonl`);
+    const st = await fs.stat(p).catch(() => null);
+    if (st?.isFile()) return p;
+  }
+  return undefined;
 }
 
 async function recentFiles(dir: string, filter: (name: string) => boolean): Promise<string[]> {
@@ -54,6 +79,7 @@ export function claudeSpec(root = join(homedir(), '.claude', 'projects')): Adapt
     },
     createAccum: newClaudeAccum,
     applyLine: (acc, line) => applyClaudeLine(acc as ClaudeAccum, line),
+    bootstrapSatisfied: (acc) => (acc as ClaudeAccum).model !== undefined && (acc as ClaudeAccum).usageSeen === true,
     toFields(acc) {
       const a = acc as ClaudeAccum;
       const fields = claudeFields(a);
@@ -145,14 +171,37 @@ export class AdapterWatcher {
       // Stream the initial history so memory stays bounded to individual lines.
       let changed = false;
       let lineCount = 0;
-      const { reset } = await this.tail.readNewLines(f, {
-        bootstrapBytes: this.spec.agent === 'codex' ? undefined : BOOTSTRAP_BYTES,
-        onReset: () => this.accums.set(f, this.spec.createAccum()),
-        onLine: (line) => {
-          lineCount++;
-          changed = this.spec.applyLine(this.accums.get(f)!, line) || changed;
-        },
-      });
+      let reset = false;
+      const read = async (bootstrapBytes: number | undefined): Promise<void> => {
+        const r = await this.tail.readNewLines(f, {
+          bootstrapBytes,
+          onReset: () => this.accums.set(f, this.spec.createAccum()),
+          onLine: (line) => {
+            lineCount++;
+            changed = this.spec.applyLine(this.accums.get(f)!, line) || changed;
+          },
+        });
+        reset = reset || r.reset;
+      };
+      const satisfied = this.spec.bootstrapSatisfied;
+      if (!satisfied) {
+        await read(undefined);
+      } else if (!isNew) {
+        await read(BOOTSTRAP_BYTES); // 이미 추적 중 — offset 이 있어 창 크기는 쓰이지 않는다
+      } else {
+        // 새 파일: 창을 넓혀 가며 모델·usage 가 잡힐 때까지. 다시 읽을 땐 tail 상태·accum 을 버려 이중 합산 없음
+        for (const window of BOOTSTRAP_WINDOWS) {
+          this.tail.forget(f);
+          this.accums.set(f, this.spec.createAccum());
+          changed = false;
+          lineCount = 0;
+          await read(window);
+          if (satisfied(this.accums.get(f)!)) break;
+          // 읽은 뒤의 크기로 판정 — 읽는 사이 파일이 커졌으면 "처음부터 읽었다"고 단정하지 않는다
+          const size = (await fs.stat(f).catch(() => null))?.size ?? 0;
+          if (window >= size) break;
+        }
+      }
       const st = await fs.stat(f).catch(() => null);
       const eventTime = st?.mtimeMs ?? now;
       const acc = this.accums.get(f)!;

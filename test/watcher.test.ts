@@ -201,3 +201,57 @@ describe('codexSpec', () => {
     expect(f.approvalAt).toBe(T + 1000);    // 승인 해제는 status의 활동/stop 가드가 담당
   });
 });
+
+describe('2026-11-19 — resume 뒤 메타가 tail 을 채운 transcript', () => {
+  const SID = '11111111-2222-3333-4444-555555555555';
+  async function setup() {
+    const { mkdtemp, mkdir, writeFile, appendFile } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { claudeSpec, AdapterWatcher, findClaudeTranscript } = await import('../src/adapters/watcher');
+    const { TailReader } = await import('../src/tail');
+    const root = await mkdtemp(join(tmpdir(), 'sas-boot-'));
+    await mkdir(join(root, 'proj'));
+    const file = join(root, 'proj', `${SID}.jsonl`);
+    const assistant = (out: number) => JSON.stringify({
+      type: 'assistant', timestamp: '2026-11-18T00:00:00Z',
+      message: { model: 'claude-opus-5-5', content: [{ type: 'text', text: 'ok' }],
+        usage: { input_tokens: 10, output_tokens: out, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } },
+    });
+    const meta = JSON.stringify({ type: 'attachment', pad: 'x'.repeat(40_000) });
+    // 마지막 assistant 뒤에 메타 400 KB — 기본 256 KiB 창 밖
+    await writeFile(file, `${assistant(5)}\n${Array(10).fill(meta).join('\n')}\n`);
+    const patches: Array<{ fields: Record<string, unknown> }> = [];
+    const w = new AdapterWatcher(claudeSpec(root), new TailReader(), (p) => patches.push(p as never));
+    return { root, file, w, patches, assistant, appendFile, findClaudeTranscript };
+  }
+
+  it('창을 넓혀 모델·토큰을 복구하고, 이후 append 는 한 번만 합산', async () => {
+    const { file, w, patches, assistant, appendFile } = await setup();
+    await w.scan(Date.now());
+    expect(patches.at(-1)!.fields.model).toBe('claude-opus-5-5');
+    expect(patches.at(-1)!.fields.totalTokens).toBe(15);
+    await appendFile(file, `${assistant(7)}\n`);
+    await w.scan(Date.now());
+    expect(patches.at(-1)!.fields.totalTokens).toBe(32);
+  });
+
+  it('findClaudeTranscript: 세션 id 로 경로, UUID 가 아니면 조회 안 함', async () => {
+    const { root, file, findClaudeTranscript } = await setup();
+    expect(await findClaudeTranscript(SID, root)).toBe(file);
+    expect(await findClaudeTranscript('00000000-0000-0000-0000-000000000000', root)).toBeUndefined();
+    expect(await findClaudeTranscript('../etc', root)).toBeUndefined();
+  });
+
+  it('24시간 넘은 transcript 도 trackFiles 로 넘기면 등록된다', async () => {
+    const { file, w, patches } = await setup();
+    const { utimes } = await import('node:fs/promises');
+    const old = new Date(Date.now() - 8 * 86_400_000);
+    await utimes(file, old, old);
+    await w.scan(Date.now());
+    expect(patches).toHaveLength(0);
+    w.trackFiles([file]);
+    await w.scan(Date.now());
+    expect(patches.at(-1)!.fields.model).toBe('claude-opus-5-5');
+  });
+});

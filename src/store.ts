@@ -5,6 +5,18 @@ import type {
 } from './types';
 
 export const PRUNE_AFTER_MS = 5 * 60_000;
+export const PLACEHOLDER_WAITING = 'Waiting for first query…';
+// 이보다 오래 세션 기록이 없는 프로세스는 "첫 질의 대기" 대신 관측 사실(기록 없음·실행 시간)을 보여준다
+export const PLACEHOLDER_UNLINKED = 'No linked session log';
+export const PLACEHOLDER_STALE_MS = 10 * 60_000;
+
+/** 세션 기록이 없는 프로세스의 카드 문구 — 추측("멈춤") 없이 사실만 */
+export function placeholderTopic(startedAt: number | undefined, now: number): string {
+  if (startedAt === undefined || now - startedAt < PLACEHOLDER_STALE_MS) return PLACEHOLDER_WAITING;
+  const min = Math.floor((now - startedAt) / 60_000);
+  const age = min >= 2880 ? `${Math.floor(min / 1440)}d` : min >= 120 ? `${Math.floor(min / 60)}h` : `${min}m`;
+  return `${PLACEHOLDER_UNLINKED} · running ${age}`;
+}
 
 export class StateStore {
   private sessions = new Map<string, SessionState & { exitedAt?: number }>();
@@ -187,6 +199,7 @@ export class StateStore {
       tmux?: TmuxRef | null; // null = tmux 경유 아님(해제), undefined = 불확실(유지)
       parentKey: string | null;
       topic?: string; // 네이티브 바인딩의 세션 이름 (bg 서브에이전트 등)
+      startedAt?: number; // 프로세스 시작 시각 — 이름이 없을 때 문구 결정
     }>,
     now: number = Date.now(),
   ): void {
@@ -203,7 +216,7 @@ export class StateStore {
       const cur = this.sessions.get(key);
       const s: SessionState & { exitedAt?: number } = cur ?? {
         key, agent: o.agent, sessionId: `pending-${o.pid}`, filePath: '',
-        topic: 'Waiting for first query…', totalTokens: 0, contextTokens: 0,
+        topic: PLACEHOLDER_WAITING, totalTokens: 0, contextTokens: 0,
         lastActivityAt: now, lastEventAt: 0, registeredAt: now,
         mapping: 'heuristic',
       };
@@ -217,8 +230,11 @@ export class StateStore {
         s.terminalName = o.terminalName;
         changed = true;
       }
-      if (o.topic !== undefined && s.topic !== o.topic) {
-        s.topic = o.topic;
+      // 바인딩 이름을 한 번 못 읽은 pass 에 이름이 실행 시간 문구로 깜빡이지 않게 — 생성 문구일 때만 갈아 끼운다
+      const generated = s.topic === undefined || s.topic === PLACEHOLDER_WAITING || s.topic.startsWith(PLACEHOLDER_UNLINKED);
+      const topic = o.topic ?? (generated ? placeholderTopic(o.startedAt, now) : s.topic!);
+      if (s.topic !== topic) {
+        s.topic = topic;
         changed = true;
       }
       if (o.shellPid === null) {
