@@ -1,0 +1,251 @@
+[
+ {
+  "name": "suggestion",
+  "screen": "  \u001b[38;5;248m⎿  \u001b[39mSession renamed to: [대기] probe-a\n\n\u001b[38;5;248m› Message from @simplest-ai-sessions…\u001b[3m: Test ping from simplest-ai-sessions. Reply with the single word pong in your own chat only; do not\u001b[0m\n\u001b[3m\u001b[38;5;248m  send any message bac… \u001b[0m\u001b[38;5;248m(ctrl+o to expand)\u001b[39m\n\n\u001b[38;5;231m⏺ \u001b[39mpong\n\n\u001b[38;5;248m✻ Sautéed for 1s · done 10:39 AM\u001b[39m\n\n\u001b[38;5;244m───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[39m \u001b[38;5;244m[대기] probe-a ─\n\u001b[39m❯ \n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n\u001b[39m  \u001b[38;5;248mHaiku 5.5 · medium\u001b[39m\n\u001b[38;5;244m  \u001b[38;5;211m⏵⏵ bypass permissions on\u001b[39m \u001b[38;5;248m(shift+tab to cycle)\u001b[39m",
+  "cursor": {
+   "x": 2,
+   "y": 10
+  },
+  "expect": {
+   "kind": "empty"
+  }
+ },
+ {
+  "name": "typed-ko",
+  "screen": "  \u001b[38;5;248m⎿  \u001b[39mSession renamed to: [대기] probe-a\n\n\u001b[38;5;248m› Message from @simplest-ai-sessions…\u001b[3m: Test ping from simplest-ai-sessions. Reply with the single word pong in your own chat only; do not\u001b[0m\n\u001b[3m\u001b[38;5;248m  send any message bac… \u001b[0m\u001b[38;5;248m(ctrl+o to expand)\u001b[39m\n\n\u001b[38;5;231m⏺ \u001b[39mpong\n\n\u001b[38;5;248m✻ Sautéed for 1s · done 10:39 AM\u001b[39m\n\n\u001b[38;5;244m───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[39m \u001b[38;5;244m[대기] probe-a ─\n\u001b[39m❯ 한글 쓰던 글\n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n\u001b[39m  \u001b[38;5;248mHaiku 5.5 · medium\u001b[39m\n\u001b[38;5;244m  \u001b[38;5;211m⏵⏵ bypass permissions on\u001b[39m \u001b[38;5;248m(shift+tab to cycle)\u001b[39m",
+  "cursor": {
+   "x": 14,
+   "y": 10
+  },
+  "expect": {
+   "kind": "text",
+   "text": "한글 쓰던 글"
+  }
+ },
+ {
+  "name": "typed-cursor-home",
+  "screen": "  \u001b[38;5;248m⎿  \u001b[39mSession renamed to: [대기] probe-a\n\n\u001b[38;5;248m› Message from @simplest-ai-sessions…\u001b[3m: Test ping from simplest-ai-sessions. Reply with the single word pong in your own chat only; do not\u001b[0m\n\u001b[3m\u001b[38;5;248m  send any message bac… \u001b[0m\u001b[38;5;248m(ctrl+o to expand)\u001b[39m\n\n\u001b[38;5;231m⏺ \u001b[39mpong\n\n\u001b[38;5;248m✻ Sautéed for 1s · done 10:39 AM\u001b[39m\n\n\u001b[38;5;244m───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[39m \u001b[38;5;244m[대기] probe-a ─\n\u001b[39m❯ 한글 쓰던 글\n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n\u001b[39m  \u001b[38;5;248mHaiku 5.5 · medium\u001b[39m\n\u001b[38;5;244m  \u001b[38;5;211m⏵⏵ bypass permissions on\u001b[39m \u001b[38;5;248m(shift+tab to cycle)\u001b[39m",
+  "cursor": {
+   "x": 2,
+   "y": 10
+  },
+  "expect": {
+   "kind": "text",
+   "text": "한글 쓰던 글"
+  }
+ },
+ {
+  "name": "wrapped",
+  "screen": "\u001b[38;5;248m› Message from @simplest-ai-sessions…\u001b[3m: Test ping from simplest-ai-sessions. Reply with the single word pong in your own chat only; do not\u001b[0m\n\u001b[3m\u001b[38;5;248m  send any message bac… \u001b[0m\u001b[38;5;248m(ctrl+o to expand)\u001b[39m\n\n\u001b[38;5;231m⏺ \u001b[39mpong\n\n\u001b[38;5;248m✻ Sautéed for 1s · done 10:39 AM\u001b[39m\n                                                                                                              \u001b[38;5;248mctrl+y to paste deleted text\u001b[39m\n\u001b[38;5;244m─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── [대기] probe-a ─\n\u001b[39m❯ 가나다라마바사 abcdefg 가나다라마바사 abcdefg 가나다라마바사 abcdefg 가나다라마바사 abcdefg 가나다라마바사 abcdefg 가나다라마바사\n  abcdefg 가나다라마바사 abcdefg 가나다라마바사 abcdefg 가나다라마바사 abcdefg 가나다라마바사 abcdefg 가나다라마바사 abcdefg\n  가나다라마바사 abcdefg\n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n\u001b[39m  \u001b[38;5;248mHaiku 5.5 · medium\u001b[39m\n\u001b[38;5;244m  \u001b[38;5;211m⏵⏵ bypass permissions on\u001b[39m \u001b[38;5;248m(shift+tab to cycle)\u001b[39m",
+  "cursor": {
+   "x": 25,
+   "y": 10
+  },
+  "expect": {
+   "kind": "text"
+  }
+ },
+ {
+  "name": "cleared",
+  "screen": "  \u001b[38;5;248m⎿  \u001b[39mSession renamed to: [대기] probe-a\n\n\u001b[38;5;248m› Message from @simplest-ai-sessions…\u001b[3m: Test ping from simplest-ai-sessions. Reply with the single word pong in your own chat only; do not\u001b[0m\n\u001b[3m\u001b[38;5;248m  send any message bac… \u001b[0m\u001b[38;5;248m(ctrl+o to expand)\u001b[39m\n\n\u001b[38;5;231m⏺ \u001b[39mpong\n\n\u001b[38;5;248m✻ Sautéed for 1s · done 10:39 AM\u001b[39m\n                                                                                                              \u001b[38;5;248mctrl+y to paste deleted text\u001b[39m\n\u001b[38;5;244m─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── [대기] probe-a ─\n\u001b[39m❯ \n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n\u001b[39m  \u001b[38;5;248mHaiku 5.5 · medium\u001b[39m\n\u001b[38;5;244m  \u001b[38;5;211m⏵⏵ bypass permissions on\u001b[39m \u001b[38;5;248m(shift+tab to cycle)\u001b[39m",
+  "cursor": {
+   "x": 2,
+   "y": 10
+  },
+  "expect": {
+   "kind": "empty"
+  }
+ },
+ {
+  "name": "rename-typed",
+  "screen": "  \u001b[38;5;248m⎿  \u001b[39mSession renamed to: [대기] probe-a\n\n\u001b[38;5;248m› Message from @simplest-ai-sessions…\u001b[3m: Test ping from simplest-ai-sessions. Reply with the single word pong in your own chat only; do not\u001b[0m\n\u001b[3m\u001b[38;5;248m  send any message bac… \u001b[0m\u001b[38;5;248m(ctrl+o to expand)\u001b[39m\n\n\u001b[38;5;231m⏺ \u001b[39mpong\n\n\u001b[38;5;248m✻ Sautéed for 1s · done 10:39 AM\u001b[39m\n                                                                                                              \u001b[38;5;248mctrl+y to paste deleted text\u001b[39m\n\u001b[38;5;244m─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── [대기] probe-a ─\n\u001b[39m❯ \u001b[38;5;153m/rename \u001b[39m[대기] probe-a\n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n\u001b[39m  \u001b[38;5;248mHaiku 5.5 · medium\u001b[39m\n\u001b[38;5;244m  \u001b[38;5;211m⏵⏵ bypass permissions on\u001b[39m \u001b[38;5;248m(shift+tab to cycle)\u001b[39m",
+  "cursor": {
+   "x": 24,
+   "y": 10
+  },
+  "expect": {
+   "kind": "text",
+   "text": "/rename [대기] probe-a"
+  }
+ },
+ {
+  "name": "slash-popup",
+  "screen": "  \u001b[38;5;248m⎿  \u001b[39mSession renamed to: [대기] probe-a\n\n\u001b[38;5;248m› Message from @simplest-ai-sessions…\u001b[3m: Test ping from simplest-ai-sessions. Reply with the single word pong in your own chat only; do not\u001b[0m\n\u001b[3m\u001b[38;5;248m  send any message bac… \u001b[0m\u001b[38;5;248m(ctrl+o to expand)\u001b[39m\n\n  \u001b[38;5;153m❯ /\u001b[1mren\u001b[0m\u001b[38;5;153mame\u001b[39m                                                 \u001b[1m\u001b[38;5;153mRen\u001b[0m\u001b[38;5;153mame the current conversation\u001b[39m\n\u001b[38;5;153m    \u001b[38;5;248m/dataviz\u001b[39m                                                \u001b[38;5;248mChart and dashboard design guidance\u001b[39m\n\u001b[38;5;248m    /vercel:react-best-practices\u001b[39m                            \u001b[38;5;248m(vercel) Vercel's React and Next.js performance rules (70 rules in 8\u001b[39m\n                                                            \u001b[38;5;248mcategories ordered by impact - eliminating waterfalls, bundle size, server-si…\u001b[39m\n\u001b[38;5;244m─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── [대기] probe-a ─\n\u001b[39m❯ /ren\n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n\u001b[39m  \u001b[38;5;248mHaiku 5.5 · medium\u001b[39m\n\u001b[38;5;244m  \u001b[38;5;211m⏵⏵ bypass permissions on\u001b[39m \u001b[38;5;248m(shift+tab to cycle)\u001b[39m",
+  "cursor": {
+   "x": 6,
+   "y": 10
+  },
+  "expect": {
+   "kind": "text",
+   "text": "/ren"
+  }
+ },
+ {
+  "name": "spaces-only",
+  "screen": "  \u001b[38;5;248m⎿  \u001b[39mSession renamed to: [대기] probe-a\n\n\u001b[38;5;248m› Message from @simplest-ai-sessions…\u001b[3m: Test ping from simplest-ai-sessions. Reply with the single word pong in your own chat only; do not\u001b[0m\n\u001b[3m\u001b[38;5;248m  send any message bac… \u001b[0m\u001b[38;5;248m(ctrl+o to expand)\u001b[39m\n\n\u001b[38;5;231m⏺ \u001b[39mpong\n\n\u001b[38;5;248m✻ Sautéed for 1s · done 10:39 AM\u001b[39m\n                                                                                                      \u001b[38;5;248m \u001b[39m       \u001b[38;5;248mctrl+y to paste deleted text\u001b[39m\n\u001b[38;5;244m─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── [대기] probe-a ─\n\u001b[39m❯ \n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n\u001b[39m  \u001b[38;5;248mHaiku 5.5 · medium\u001b[39m\n\u001b[38;5;244m  \u001b[38;5;211m⏵⏵ bypass permissions on\u001b[39m \u001b[38;5;248m(shift+tab to cycle)\u001b[39m",
+  "cursor": {
+   "x": 5,
+   "y": 10
+  },
+  "expect": {
+   "kind": "text"
+  }
+ },
+ {
+  "name": "ack-residue",
+  "screen": "\u001b[38;5;231m⏺ \u001b[39mpong\n\n\u001b[38;5;248m✻ Sautéed for 1s · done 10:39 AM\u001b[39m\n\n\u001b[38;5;220m∷ \u001b[3m\u001b[38;5;248mUserPromptSubmit operation blocked by hook:\u001b[0m\n\u001b[3m\u001b[38;5;248m  확인함 — 대기 표시를 끕니다\u001b[0m\n\n  \u001b[3m\u001b[38;5;248mOriginal prompt: 확인함\u001b[0m\n                                                                                                      \u001b[38;5;248m \u001b[39m       \u001b[38;5;248mctrl+y to paste deleted text\u001b[39m\n\u001b[38;5;244m─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── [대기] probe-a ─\n\u001b[39m❯ 확인함\n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n\u001b[39m  \u001b[38;5;248mHaiku 5.5 · medium\u001b[39m\n\u001b[38;5;244m  \u001b[38;5;211m⏵⏵ bypass permissions on\u001b[39m \u001b[38;5;248m(shift+tab to cycle)\u001b[39m",
+  "cursor": {
+   "x": 8,
+   "y": 10
+  },
+  "expect": {
+   "kind": "text",
+   "text": "확인함"
+  }
+ },
+ {
+  "name": "end-a",
+  "screen": "\u001b[38;5;231m⏺ \u001b[39mpong\n\n\u001b[38;5;248m✻ Sautéed for 1s · done 10:39 AM\u001b[39m\n\n\u001b[38;5;220m∷ \u001b[3m\u001b[38;5;248mUserPromptSubmit operation blocked by hook:\u001b[0m\n\u001b[3m\u001b[38;5;248m  확인함 — 대기 표시를 끕니다\u001b[0m\n\n  \u001b[3m\u001b[38;5;248mOriginal prompt: 확인함\u001b[0m\n                                                                                                      \u001b[38;5;248m \u001b[39m       \u001b[38;5;248mctrl+y to paste deleted text\u001b[39m\n\u001b[38;5;244m─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── [대기] probe-a ─\n\u001b[39m❯ \n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n\u001b[39m  \u001b[38;5;248mHaiku 5.5 · medium\u001b[39m\n\u001b[38;5;244m  \u001b[38;5;211m⏵⏵ bypass permissions on\u001b[39m \u001b[38;5;248m(shift+tab to cycle)\u001b[39m",
+  "cursor": {
+   "x": 2,
+   "y": 10
+  },
+  "expect": {
+   "kind": "empty"
+  }
+ },
+ {
+  "name": "b-start",
+  "screen": "\n\n\n\n\n\n\n\n\n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── probe-b ─\n\u001b[39m❯ \n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  \u001b[38;5;248mHaiku 5.5 · medium\u001b[39m\n  \u001b[38;5;211m⏵⏵ bypass permissions on \u001b[38;5;248m(shift+tab to cycle)\u001b[39m",
+  "cursor": {
+   "x": 2,
+   "y": 10
+  },
+  "expect": {
+   "kind": "empty"
+  }
+ },
+ {
+  "name": "multiline",
+  "screen": "\n\n\n\n\n\n\n                                                                                                                 \u001b[38;5;248mctrl+g to edit in VS Code\u001b[39m\n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── probe-b ─\n\u001b[39m❯ line one\n  line two\n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  \u001b[38;5;248mHaiku 5.5 · medium\u001b[39m\n  \u001b[38;5;211m⏵⏵ bypass permissions on \u001b[38;5;248m(shift+tab to cycle)\u001b[39m",
+  "cursor": {
+   "x": 10,
+   "y": 10
+  },
+  "expect": {
+   "kind": "text",
+   "text": "line one\nline two"
+  }
+ },
+ {
+  "name": "model-menu",
+  "screen": "▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔ \u001b[38;5;248mctrl+y to paste deleted text \u001b[39m▔\n  \u001b[1mSelect model\u001b[0m\n\u001b[1m  \u001b[0m\u001b[38;5;248mYour pick is the default for new sessions. For other models, use --model.\u001b[39m\n\n\u001b[38;5;248m    1.  \u001b[39mDefault (recommended)  \u001b[38;5;174mOpus 5.6 \u001b[38;5;248m· For complex work and everyday tasks\u001b[39m\n\u001b[38;5;248m    2.  \u001b[38;5;174mOpus 5.6\u001b[39m               \u001b[38;5;248mFor complex work and everyday tasks\u001b[39m\n    \u001b[38;5;248m3.  \u001b[39mFable 5.2              \u001b[38;5;248mFor your toughest challenges\u001b[39m\n    \u001b[38;5;248m4.  \u001b[39mSonnet 5.6             \u001b[38;5;248mMost efficient for simpler tasks\u001b[39m\n  \u001b[38;5;153m❯ \u001b[38;5;248m5.  \u001b[38;5;114mHaiku 5.5 ✔ \u001b[39m           \u001b[38;5;248mFastest for quick answers\u001b[39m\n    \u001b[38;5;248m▸   \u001b[39mMore models\n\n  \u001b[38;5;174m◐ \u001b[38;5;248mMedium effort (default) ←/→ to adjust\u001b[39m\n\n  \u001b[38;5;248m↑/↓ to navigate · s to use this session only · enter to save · esc to cancel\u001b[39m",
+  "cursor": {
+   "x": 2,
+   "y": 8
+  },
+  "expect": {
+   "kind": "unknown"
+  }
+ },
+ {
+  "name": "after-menu",
+  "screen": "  \u001b[38;5;248m⎿  \u001b[39mKept model as \u001b[38;5;153mHaiku 5.5\u001b[39m\n\n\n\n\n\n\n\n                   \u001b[38;5;114m \u001b[39m                                                                                          \u001b[38;5;248mctrl+y to paste deleted text\u001b[39m\n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── probe-b ─\n\u001b[39m❯ \n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  \u001b[38;5;248mHaiku 5.5 · medium\u001b[39m\n\u001b[38;5;248m  \u001b[38;5;211m⏵⏵ bypass permissions on \u001b[38;5;248m(shift+tab to cycle)\u001b[39m",
+  "cursor": {
+   "x": 2,
+   "y": 10
+  },
+  "expect": {
+   "kind": "empty"
+  }
+ },
+ {
+  "name": "transcript-view",
+  "screen": "                                                                                                                  \u001b[38;5;248m10:38 AM claude-haiku-5-5\u001b[39m\n\u001b[38;5;231m⏺ \u001b[39mThe background sleep finished with exit code 0.\n\n\u001b[38;5;248m✻ Worked for 0s · done 10:38 AM\u001b[39m\n\n\u001b[38;5;248m\u001b[48;5;236m❯\u001b[39m \u001b[38;5;231m/model\u001b[39m \u001b[49m\n  \u001b[38;5;248m⎿  \u001b[39mKept model as \u001b[38;5;153mHaiku 5.5\u001b[39m\n\n\n\n\n\n\u001b[2m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  \u001b[0m\u001b[38;5;248mShowing detailed transcript · ctrl+o to toggle · ↑/↓ to scroll · v to open in code · ? for shortcuts\u001b[39m                              \u001b[38;5;248mverbose\u001b[39m",
+  "cursor": {
+   "x": 0,
+   "y": 13
+  },
+  "expect": {
+   "kind": "unknown"
+  }
+ },
+ {
+  "name": "shell-mode",
+  "screen": "  \u001b[38;5;248m⎿  \u001b[39mKept model as \u001b[38;5;153mHaiku 5.5\u001b[39m\n\n\n\n\n\n\n\n                                                                                                              \u001b[38;5;248mctrl+y to paste deleted text\u001b[39m\n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── probe-b ─\n\u001b[38;5;211m! \u001b[39m\n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  \u001b[38;5;248mHaiku 5.5 · medium\u001b[39m\n\u001b[38;5;211m  ! for shell mode\u001b[39m",
+  "cursor": {
+   "x": 2,
+   "y": 10
+  },
+  "expect": {
+   "kind": "unknown"
+  }
+ },
+ {
+  "name": "shortcuts-help",
+  "screen": "  \u001b[38;5;248m⎿  \u001b[39mKept model as \u001b[38;5;153mHaiku 5.5\u001b[39m\n\n\n                                                                                                              \u001b[38;5;248mctrl+y to paste deleted text\u001b[39m\n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── probe-b ─\n\u001b[39m❯ \n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  \u001b[38;5;248m! for shell mode\u001b[39m        \u001b[38;5;248mesc twice to clear input\u001b[39m           \u001b[38;5;248mctrl+shift+_ to undo\u001b[39m\n\u001b[38;5;248m  / for commands\u001b[39m          \u001b[38;5;248mshift+tab to cycle modes\u001b[39m           \u001b[38;5;248mctrl+z to suspend\u001b[39m\n  \u001b[38;5;248m@ for file paths        ctrl+x =/- to change effort        ctrl+v to paste images\u001b[39m\n  \u001b[38;5;248m/btw for side question  ctrl+o to see full transcript\u001b[39m      \u001b[38;5;248mopt+p to switch model\u001b[39m\n\u001b[38;5;248m  shift+← to select text  ctrl+t to toggle tasks\u001b[39m             \u001b[38;5;248mctrl+s to stash prompt\u001b[39m\n  \u001b[38;5;248mctrl+] to open the\u001b[39m      \u001b[38;5;248mbackslash (\\) then enter to add a  ctrl+g to edit in $EDITOR\u001b[39m\n\u001b[38;5;248m  link at the cursor      line                 \u001b[39m              \u001b[38;5;248m/keybindings to customize\u001b[39m",
+  "cursor": {
+   "x": 2,
+   "y": 5
+  },
+  "expect": {
+   "kind": "empty"
+  }
+ },
+ {
+  "name": "question-dialog",
+  "screen": "\u001b[38;5;248m\u001b[48;5;236m❯ \u001b[38;5;231mUse the AskUserQuestion tool to ask me one question with two options, A and B.\u001b[39m\n\n\u001b[49m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  \u001b[1mAsk \u001b[0m\u001b[38;5;248m· \u001b[39mChoice\n\n  Which option do you want, A or B?\n  \u001b[38;5;153m❯ \u001b[38;5;248m1. \u001b[38;5;153mA\u001b[39m\n\u001b[38;5;153m       \u001b[38;5;248mOption A\u001b[39m\n\u001b[38;5;248m    2. \u001b[39mB\n       \u001b[38;5;248mOption B\u001b[39m\n    \u001b[38;5;248m3. Type something else\u001b[39m\n\n  \u001b[38;5;248m↑/↓ to navigate · enter to select · esc to cancel\u001b[39m\n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── probe-b ─",
+  "cursor": {
+   "x": 2,
+   "y": 6
+  },
+  "expect": {
+   "kind": "unknown"
+  }
+ },
+ {
+  "name": "end-b",
+  "screen": "  \u001b[38;5;248m⎿  \u001b[39mKept model as \u001b[38;5;153mHaiku 5.5\u001b[39m\n\n\u001b[38;5;248m\u001b[48;5;236m❯ \u001b[38;5;231mUse the AskUserQuestion tool to ask me one question with two options, A and B.\u001b[39m\n\n\u001b[38;5;248m\u001b[49m⏺ \u001b[39mDeclined to answer Claude's questions:\n  \u001b[38;5;248m⎿  · Which option do you want, A or B? (A / B)\u001b[39m\n\n\n\n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── probe-b ─\n\u001b[39m❯ \n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n  \u001b[38;5;248mHaiku 5.5 · medium\u001b[39m\n  \u001b[38;5;211m⏵⏵ bypass permissions on \u001b[38;5;248m(shift+tab to cycle)\u001b[39m",
+  "cursor": {
+   "x": 2,
+   "y": 10
+  },
+  "expect": {
+   "kind": "empty"
+  }
+ },
+ {
+  "name": "placeholder-dim",
+  "screen": "\n\n\n\n\n\n\n                                                                                                                         \u001b[38;5;248m/snow to turn off\u001b[39m\n                                                                                                                        \u001b[38;5;248m◐ medium · /effort\u001b[39m\n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── probe-a ─\n\u001b[39m❯ \u001b[2mTry \"write a test for <filepath>\"\n\u001b[0m\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n\u001b[39m  \u001b[38;5;248mHaiku 5.5 · medium\u001b[39m\n\u001b[38;5;244m  \u001b[38;5;211m⏵⏵ bypass permissions on\u001b[39m \u001b[38;5;248m(shift+tab to cycle) · ← for agents\u001b[39m",
+  "cursor": {
+   "x": 2,
+   "y": 10
+  },
+  "expect": {
+   "kind": "empty"
+  }
+ },
+ {
+  "name": "suggestion-dim",
+  "screen": "\n  \u001b[3m\u001b[38;5;248mOriginal prompt: 확인함\u001b[0m\n\n\u001b[38;5;248m\u001b[48;5;236m❯ \u001b[38;5;231m확인\u001b[39m\n\n\u001b[38;5;231m\u001b[49m⏺\u001b[39m 확인했어요. 이 세션은 \"[대기] probe-a\"로 이름이 바뀌었고, 앞서 요청하신 1부터 30까지 세기도 완료된 상태예요. 다음에 뭘 할지 알려주세요.\n\n\u001b[38;5;248m✻ Sautéed for 0s · done 10:38 AM\u001b[39m\n\n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── probe-a ─\n\u001b[39m❯ \u001b[2m숫자 세기 다음 단계가 명확하지 않아서 제안을 드리지 않을게요.\u001b[0m\n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n\u001b[39m  \u001b[38;5;248mHaiku 5.5 · medium\u001b[39m\n\u001b[38;5;244m  \u001b[38;5;211m⏵⏵ bypass permissions on\u001b[39m \u001b[38;5;248m(shift+tab to cycle)\u001b[39m",
+  "cursor": {
+   "x": 2,
+   "y": 10
+  },
+  "expect": {
+   "kind": "empty"
+  }
+ },
+ {
+  "name": "blocked-ack-word",
+  "screen": "\n\n\n\n\n\n\n\n\n\u001b[38;5;244m───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[39m \u001b[38;5;244m[대기] probe-a ─\n\u001b[39m❯ 확인함\n\u001b[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n\u001b[39m  \u001b[38;5;248mHaiku 5.5 · medium\u001b[39m\n\u001b[38;5;244m  \u001b[38;5;211m⏵⏵ bypass permissions on\u001b[39m \u001b[38;5;248m(shift+tab to cycle)\u001b[39m",
+  "cursor": {
+   "x": 8,
+   "y": 10
+  },
+  "expect": {
+   "kind": "text",
+   "text": "확인함"
+  }
+ }
+]

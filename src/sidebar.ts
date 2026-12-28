@@ -24,6 +24,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     private onFocus: (key: string) => void,
     private onNewTerminal: () => void,
     private onFocusShell: (shellPid: number) => void,
+    private onAck: (key: string) => void,
   ) {}
 
   /** 세션이 붙지 않은 일반 터미널 목록 — 하단에 행으로 표시 */
@@ -49,6 +50,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     view.webview.html = renderShell(nonce, view.webview.cspSource);
     view.webview.onDidReceiveMessage((msg) => {
       if (msg?.command === 'focus' && typeof msg.key === 'string') this.onFocus(msg.key);
+      if (msg?.command === 'ack' && typeof msg.key === 'string') this.onAck(msg.key);
       if (msg?.command === 'newTerminal') this.onNewTerminal();
       if (msg?.command === 'focusTerm' && typeof msg.shellPid === 'number') this.onFocusShell(msg.shellPid);
     });
@@ -89,7 +91,9 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
 
     if (!this.view) return;
     void this.view.webview.postMessage({
-      html: renderCards(views, this.activeShellPid, this.terminals, this.termNo),
+      html: renderCards(views, this.activeShellPid, this.terminals, this.termNo, {
+        namePrefix: vscode.workspace.getConfiguration('aiSessions').get<string>('followUp.namePrefix', '').trim(),
+      }),
     });
     // 서브에이전트(children)의 승인대기도 뱃지에 포함
     const flat = views.flatMap((v) => [v, ...(v.children ?? [])]);

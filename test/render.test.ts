@@ -190,3 +190,28 @@ describe('exited 카드 (0.5.3)', () => {
     expect(alive).toContain('#3');
   });
 });
+
+describe('후속 대기 카드 (0.6.0)', () => {
+  const now = 10_000_000_000;
+  it('기다린 시간과 확인함 버튼을 보이고, 이름은 접두어 없이 보인다', () => {
+    const html = renderCards(
+      [view({ status: 'idle', waitingSince: now - 185 * 60_000, name: '[대기] hr-portal-1216', nameSource: 'user' })],
+      undefined, [], undefined, { now, namePrefix: '[대기]' },
+    );
+    expect(html).toContain('card idle waiting');
+    expect(html).toContain('◆ Waiting for you · 3h 5m');
+    expect(html).toMatch(/<button class="ack" data-ack="[^"]+"[^>]*>확인함<\/button>/);
+    expect(html).toContain('<div class="name">hr-portal-1216</div>');
+  });
+  it('대기가 아니면 버튼이 없다. 훅이 되돌린 이름(hook)도 이름 줄로 보인다', () => {
+    const html = renderCards([view({ status: 'idle', name: 'a-1', nameSource: 'hook' })]);
+    expect(html).toContain('○ Idle');
+    expect(html).not.toContain('data-ack');
+    expect(html).toContain('<div class="name">a-1</div>');
+  });
+  it('버튼 클릭은 카드 포커스보다 먼저 처리된다', () => {
+    const shell = renderShell('n', 'csp');
+    expect(shell.indexOf("closest('[data-ack]')")).toBeGreaterThan(0);
+    expect(shell.indexOf("closest('[data-ack]')")).toBeLessThan(shell.indexOf("closest('[data-key]')"));
+  });
+});

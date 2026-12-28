@@ -12,7 +12,8 @@ function hasOurEntry(entries: HookEntry[] | undefined, scriptPath: string): bool
   return (entries ?? []).some((e) => (e.hooks ?? []).some((h) => h.command?.includes(scriptPath)));
 }
 
-export function mergeClaudeSettings(json: string, scriptPath: string): { changed: boolean; result: string } {
+/** promptScriptPath 를 주면 UserPromptSubmit 훅(이름 접두어 떼기·확인함)도 건다 */
+export function mergeClaudeSettings(json: string, scriptPath: string, promptScriptPath?: string): { changed: boolean; result: string } {
   if (!scriptPath) return { changed: false, result: json };
   const obj = JSON.parse(json || '{}') as Record<string, unknown>;
   const hooks = (obj.hooks ?? {}) as Record<string, HookEntry[]>;
@@ -25,6 +26,13 @@ export function mergeClaudeSettings(json: string, scriptPath: string): { changed
       ];
       changed = true;
     }
+  }
+  if (promptScriptPath && !hasOurEntry(hooks.UserPromptSubmit, promptScriptPath)) {
+    hooks.UserPromptSubmit = [
+      ...(hooks.UserPromptSubmit ?? []),
+      { hooks: [{ type: 'command', command: `"${promptScriptPath}"` }] },
+    ];
+    changed = true;
   }
   if (!changed) return { changed: false, result: json };
   obj.hooks = hooks;
@@ -213,6 +221,10 @@ export function shimPath(homeDir: string): string {
   return join(homeDir, '.vscode-agent-monitor', 'hook.sh');
 }
 
+export function promptShimPath(homeDir: string): string {
+  return join(homeDir, '.vscode-agent-monitor', 'prompt-hook.pl');
+}
+
 export function statusShimPath(homeDir: string): string {
   return join(homeDir, '.vscode-agent-monitor', 'statusline.sh');
 }
@@ -226,7 +238,7 @@ export async function writeShim(homeDir: string, content: string): Promise<strin
 }
 
 export async function installHooks(
-  homeDir: string, scriptPath: string, statusScriptPath?: string,
+  homeDir: string, scriptPath: string, statusScriptPath?: string, promptScriptPath?: string,
 ): Promise<{ claude: string; codex: string; statusline: string }> {
   if (!scriptPath) {
     return { claude: 'error:empty scriptPath', codex: 'error:empty scriptPath', statusline: 'skipped' };
@@ -236,7 +248,7 @@ export async function installHooks(
   try {
     const p = join(homeDir, '.claude', 'settings.json');
     const cur = (await readIfExists(p)) ?? '{}';
-    const r = mergeClaudeSettings(cur, scriptPath);
+    const r = mergeClaudeSettings(cur, scriptPath, promptScriptPath);
     if (r.changed) {
       await fs.mkdir(join(homeDir, '.claude'), { recursive: true });
       await atomicWrite(p, r.result);
@@ -297,8 +309,9 @@ export async function removeHooks(homeDir: string, scriptPath: string): Promise<
   const cp = join(homeDir, '.claude', 'settings.json');
   const cur = await readIfExists(cp);
   if (cur !== null) {
-    const r = removeClaudeHooks(cur, scriptPath);
-    if (r.changed) await atomicWrite(cp, r.result);
+    const own = removeClaudeHooks(cur, scriptPath);
+    const r = removeClaudeHooks(own.result, promptShimPath(homeDir));
+    if (own.changed || r.changed) await atomicWrite(cp, r.result);
     const cur2 = await readIfExists(cp);
     if (cur2 !== null) {
       const sr = removeStatusLine(cur2, statusShimPath(homeDir));

@@ -1,4 +1,4 @@
-import type { Status } from './types';
+import type { NativeStatus, Status } from './types';
 
 export const RUNNING_WINDOW_MS = 30_000;
 // stop 직후 도착하는 메타/잔여 기록이 running을 되살리지 않도록 하는 가드
@@ -21,7 +21,7 @@ export interface StatusInput {
   stoppedAt?: number;
   turnStartedAt?: number;          // 마지막 턴 시작 (claude=사용자 프롬프트, codex=task_started)
   turnTrackingReliable?: boolean;  // 턴 종료 신호를 신뢰 가능한가 (codex=rollout, claude=Stop 훅 확인 시)
-  nativeStatus?: 'busy' | 'idle';  // Claude Code 자체 선언 상태 — 추론이 아닌 사실, 있으면 최우선
+  nativeStatus?: NativeStatus;     // Claude Code 자체 선언 상태 — 추론이 아닌 사실, 있으면 최우선
 }
 
 export function computeStatus(s: StatusInput): Status {

@@ -1,4 +1,5 @@
 import { homedir } from 'node:os';
+import { ACK_WORD, fmtWait, stripPrefix } from './followup';
 import type { SessionView } from './types';
 
 const ESC: Record<string, string> = {
@@ -28,8 +29,9 @@ export interface PlainTerminal { name?: string; shellPid: number }
 
 export function renderCards(
   sessions: SessionView[], activeShellPid?: number, terminals: PlainTerminal[] = [],
-  termNo?: Map<number, number>,
+  termNo?: Map<number, number>, opts: { now?: number; namePrefix?: string } = {},
 ): string {
+  const now = opts.now ?? Date.now();
   const no = (pid?: number): string => {
     const n = pid !== undefined ? termNo?.get(pid) : undefined;
     return n !== undefined ? `<span class="termno">#${n}</span> ` : '';
@@ -41,7 +43,7 @@ export function renderCards(
   // status changes and promotion from a plain terminal must not move its row.
   const rows = [
     ...sessions.map((s) => ({
-      shellPid: s.shellPid, html: renderSessionCards([s], activeShellPid, no),
+      shellPid: s.shellPid, html: renderSessionCards([s], activeShellPid, no, now, opts.namePrefix ?? ''),
     })),
     ...terminals.map((t) => ({
       shellPid: t.shellPid,
@@ -54,8 +56,8 @@ export function renderCards(
     .map((row) => row.html).join('\n');
 }
 
-function renderSessionCards(sessions: SessionView[], activeShellPid?: number,
-  no: (pid?: number) => string = () => ''): string {
+function renderSessionCards(sessions: SessionView[], activeShellPid: number | undefined,
+  no: (pid?: number) => string, now: number, namePrefix: string): string {
   return sessions
     .map((s) => {
       const pct =
@@ -79,9 +81,12 @@ function renderSessionCards(sessions: SessionView[], activeShellPid?: number,
         : s.tmux
           ? `<span class="tmux" title="Not attached in this window — click to attach">tmux:${esc(s.tmux.session)}</span> `
           : '';
-      return `<div class="card ${s.status}${s.status === 'exited' ? ' dim' : ''}${isActive ? ' active' : ''}" data-key="${esc(s.key)}">
-  <div class="row1">${lead}<span class="status">${STATUS_LABEL[s.status]}</span>
-    <span class="model">${esc(s.model ?? s.agent)}</span></div>${s.name && s.nameSource === 'user' ? `\n  <div class="name">${esc(s.name)}</div>` : ''}
+      const waiting = s.waitingSince !== undefined;
+      const label = waiting ? `◆ Waiting for you · ${fmtWait(now - s.waitingSince!)}` : STATUS_LABEL[s.status];
+      const named = s.name !== undefined && (s.nameSource === 'user' || s.nameSource === 'hook');
+      return `<div class="card ${s.status}${waiting ? ' waiting' : ''}${s.status === 'exited' ? ' dim' : ''}${isActive ? ' active' : ''}" data-key="${esc(s.key)}">
+  <div class="row1">${lead}<span class="status">${label}</span>
+    <span class="model">${esc(s.model ?? s.agent)}</span>${waiting ? `<button class="ack" data-ack="${esc(s.key)}" title="Seen it — clear the waiting mark">${ACK_WORD}</button>` : ''}</div>${named ? `\n  <div class="name">${esc(stripPrefix(s.name!, namePrefix))}</div>` : ''}
   <div class="row2">${esc([s.effort, s.mode].filter(Boolean).join('·'))}${s.pid !== undefined ? ` · pid ${s.pid}` : ''}</div>
   <div class="topic">${esc(title)}</div>${s.lastReply ? `\n  <div class="reply">↳ ${esc(s.lastReply)}</div>` : ''}
   <div class="row3">${esc(meta2)}</div>
@@ -120,6 +125,12 @@ body { font-family: var(--vscode-font-family); color: var(--vscode-foreground); 
   background: var(--vscode-list-activeSelectionBackground);
   box-shadow: inset 3px 0 0 var(--vscode-focusBorder); }
 .card.dim { opacity: 0.45; }
+.card.waiting { border-left: 3px solid var(--vscode-charts-orange, #d18616); }
+.card.waiting .status { color: var(--vscode-charts-orange, #d18616); }
+.ack { float: right; padding: 1px 8px; border: 1px solid var(--vscode-button-border, transparent); border-radius: 4px;
+  background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground);
+  cursor: pointer; font-family: inherit; font-size: 0.85em; }
+.ack:hover { background: var(--vscode-button-secondaryHoverBackground); }
 .row1 { font-weight: 600; margin-bottom: 2px; }
 .row1 .status { margin-right: 6px; }
 .card.approval .status { color: var(--vscode-editorWarning-foreground); }
@@ -156,6 +167,8 @@ window.addEventListener('message', (e) => {
   }
 });
 document.addEventListener('click', (e) => {
+  const ack = e.target.closest('[data-ack]'); // 카드 안의 버튼 — 카드 클릭(포커스)보다 먼저 본다
+  if (ack) { vscode.postMessage({ command: 'ack', key: ack.dataset.ack }); return; }
   const card = e.target.closest('[data-key]');
   if (card) { vscode.postMessage({ command: 'focus', key: card.dataset.key }); return; }
   const term = e.target.closest('[data-shellpid]');

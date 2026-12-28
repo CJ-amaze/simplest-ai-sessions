@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
-import { applyClaudeLine, claudeFields, newClaudeAccum } from './claude';
+import { applyClaudeLine, claudeFields, newClaudeAccum, recoverFollowUp } from './claude';
 import { applyCodexLine, codexFields, newCodexAccum } from './codex';
 import type { TailReader } from '../tail';
 import type { AgentKind, SessionFields, SessionPatch } from '../types';
@@ -28,6 +28,8 @@ export interface AdapterSpec {
   toFields(acc: unknown, eventTime: number): SessionFields;
   /** 있으면 tail 부트스트랩(BOOTSTRAP_WINDOWS) 대상 — false 를 돌려주면 더 넓은 창으로 다시 읽는다. 없으면 처음부터 전부 읽는다 */
   bootstrapSatisfied?(acc: unknown): boolean;
+  /** 부트스트랩 창 밖의 후속 대기 정보 복구 — accum 의 그 필드만 고친다. 바뀐 게 있으면 true */
+  recoverFollowUp?(acc: unknown, filePath: string): Promise<boolean>;
 }
 
 const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -80,6 +82,7 @@ export function claudeSpec(root = join(homedir(), '.claude', 'projects')): Adapt
     createAccum: newClaudeAccum,
     applyLine: (acc, line) => applyClaudeLine(acc as ClaudeAccum, line),
     bootstrapSatisfied: (acc) => (acc as ClaudeAccum).model !== undefined && (acc as ClaudeAccum).usageSeen === true,
+    recoverFollowUp: (acc, filePath) => recoverFollowUp(acc as ClaudeAccum, filePath),
     toFields(acc) {
       const a = acc as ClaudeAccum;
       const fields = claudeFields(a);
@@ -124,6 +127,8 @@ export function codexSpec(root = join(homedir(), '.codex', 'sessions')): Adapter
       fields.stoppedAt = a.turnCompletedAtMs;
       fields.approvalAt = a.approvalAtMs;
       fields.lastWorkAt = a.lastWorkAt;
+      fields.lastHumanAt = a.turnStartedAtMs; // codex 는 턴을 여는 쪽이 늘 사람이다(exec 는 followup.ts 가 뺀다)
+      fields.lastReplyAt = a.lastReplyAtMs;
       return fields;
     },
   };
@@ -142,6 +147,16 @@ export class AdapterWatcher {
     private tail: TailReader,
     private onPatch: (p: SessionPatch) => void,
   ) {}
+
+  /** 추적 중인 파일의 후속 대기 정보를 앞부분에서 복구해 patch 로 내보낸다 */
+  async recoverFollowUp(filePath: string): Promise<void> {
+    const acc = this.accums.get(filePath);
+    const sessionId = this.spec.sessionIdFromPath(filePath);
+    if (!acc || !sessionId || !this.spec.recoverFollowUp) return;
+    if (!(await this.spec.recoverFollowUp(acc, filePath)) || this.accums.get(filePath) !== acc) return;
+    const { lastHumanAt, lastReplyAt } = this.spec.toFields(acc, 0);
+    this.onPatch({ agent: this.spec.agent, sessionId, filePath, fields: { lastHumanAt, lastReplyAt } });
+  }
 
   async scan(now: number): Promise<void> {
     const discovered = new Set(this.discoveredFiles);

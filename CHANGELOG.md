@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+
+- Mark sessions that answered you and are still waiting for your next request: `◆ Waiting for you · 3h 5m` with a **확인함** (seen) button on the card. The mark comes from the transcript, so it survives restarts; answers to messages from other Claude sessions do not count, and a session you stopped with Esc is not marked. A new answer after you pressed the button (for example a background job finishing) marks it again.
+- Optional `aiSessions.followUp.namePrefix` (e.g. `[대기]`) also puts the mark in front of the session name, so it shows in the claude.ai / phone session list. Claude Code inside tmux only. The extension types `/rename` into the session, and only while the input box is certainly empty; otherwise it waits.
+- With the prefix on, a `UserPromptSubmit` hook removes the prefix as soon as you send the next request, and sending just `확인함` clears the mark without running the model.
+- Read Claude Code's `shell` and `waiting` states. A session showing a question dialog counts as waiting for you.
+
 ## 0.5.5
 
 - Recover model and token usage for resumed Claude sessions whose last assistant line sits beyond the 256 KiB tail. The bootstrap window widens to 2 MiB, then 16 MiB, until both are found.

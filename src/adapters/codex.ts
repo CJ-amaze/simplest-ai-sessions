@@ -20,6 +20,7 @@ export interface CodexAccum {
   turnStartedAtMs?: number;
   turnCompletedAtMs?: number;
   approvalAtMs?: number;
+  lastReplyAtMs?: number;   // 끝까지 간 턴만 — 중단(aborted)은 사람이 멈춘 것이라 답으로 세지 않는다
   // 실작업 라인(event_msg)의 마지막 timestamp — running 판정 전용
   lastWorkAt?: number;
 }
@@ -101,7 +102,11 @@ export function applyCodexLine(acc: CodexAccum, line: string): boolean {
       pt === 'task_complete' || pt === 'turn_complete' ||
       pt === 'turn_aborted' || pt === 'task_aborted'
     ) {
-      if (!Number.isNaN(ts)) { acc.turnCompletedAtMs = ts; changed = true; }
+      if (!Number.isNaN(ts)) {
+        acc.turnCompletedAtMs = ts;
+        if (pt === 'task_complete' || pt === 'turn_complete') acc.lastReplyAtMs = ts;
+        changed = true;
+      }
     } else if (typeof pt === 'string' && pt.includes('approval')) {
       if (!Number.isNaN(ts)) { acc.approvalAtMs = ts; changed = true; }
     }

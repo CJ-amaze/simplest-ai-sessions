@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { join } from 'node:path';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import {
   mergeClaudeSettings, mergeCodexConfig, removeClaudeHooks, removeCodexNotify,
-  installHooks, mergeStatusLine, removeStatusLine, mergeCodexHooksJson, removeCodexHooksJson,
+  installHooks, promptShimPath, removeHooks, mergeStatusLine, removeStatusLine, mergeCodexHooksJson, removeCodexHooksJson,
 } from '../src/hooks/installer';
 
 const SCRIPT = '/Users/x/.vscode/ext/dist/resources/agent-monitor-hook.sh';
@@ -223,5 +223,24 @@ describe('statusLine 연동', () => {
     expect(JSON.parse(removeStatusLine(ours, SHIM).result).statusLine).toBeUndefined();
     const theirs = JSON.stringify({ statusLine: { command: 'other' } });
     expect(removeStatusLine(theirs, SHIM).changed).toBe(false);
+  });
+});
+
+describe('UserPromptSubmit 훅 (0.6.0)', () => {
+  it('접두어를 켰을 때만 더하고, 다른 훅은 그대로 두며, 제거하면 원래대로', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'insthome-'));
+    const file = join(home, '.claude/settings.json');
+    const others = { hooks: { UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'other-tool' }] }] }, model: 'opus' };
+    mkdirSync(join(home, '.claude'));
+    writeFileSync(file, JSON.stringify(others));
+    const read = () => JSON.parse(readFileSync(file, 'utf8'));
+    await installHooks(home, SCRIPT);
+    expect(read().hooks.UserPromptSubmit).toHaveLength(1);
+    expect((await installHooks(home, SCRIPT, undefined, promptShimPath(home))).claude).toBe('installed');
+    expect(read().hooks.UserPromptSubmit.map((e: { hooks: Array<{ command: string }> }) => e.hooks[0].command))
+      .toEqual(['other-tool', `"${promptShimPath(home)}"`]);
+    expect((await installHooks(home, SCRIPT, undefined, promptShimPath(home))).claude).toBe('already');
+    await removeHooks(home, SCRIPT);
+    expect(read()).toEqual(others);
   });
 });

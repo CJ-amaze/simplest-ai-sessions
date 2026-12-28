@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { accessSync, constants as fsConstants, promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
-import type { AgentKind, SessionState, TmuxRef } from './types';
+import type { AgentKind, NameSource, NativeStatus, SessionState, TmuxRef } from './types';
 
 const execFileP = promisify(execFile);
 
@@ -470,7 +470,7 @@ export interface ReconcileInput {
   cwdByPid: Map<number, string | undefined>;
   /** Claude Code 자체 선언 바인딩 (~/.claude/sessions/<pid>.json) — 최우선 신호. name은 표시용 */
   nativeBindings?: Map<number, {
-    sessionId: string; status?: 'busy' | 'idle'; name?: string; nameSource?: 'user' | 'derived'; tmux?: string;
+    sessionId: string; status?: NativeStatus; name?: string; nameSource?: NameSource; tmux?: string;
   }>;
   codexBindings?: CodexBindings;
   /** tmux 서버 조회 결과. undefined = 조회 실패(불확실) — tmux 경유 shellPid 는 기존값을 유지한다 */
@@ -487,9 +487,9 @@ export interface ReconcileResult {
     shellPid?: number | null; // null = VS Code 터미널 연결 해제 확정(tmux 클라이언트 떠남) → 저장값 삭제
     tmux?: TmuxRef;           // tmux 경유 프로세스 — shellPid 없으면 클릭 시 attach
     busy: boolean; // 프로세스 트리에 유의미한 CPU 사용 존재 (Esc 중단 vs 긴 도구 실행 판별)
-    nativeStatus?: 'busy' | 'idle'; // Claude Code 자체 선언 상태 (있을 때만)
+    nativeStatus?: NativeStatus; // Claude Code 자체 선언 상태 (있을 때만)
     name?: string;                  // 네이티브 바인딩의 세션 이름
-    nameSource?: 'user' | 'derived';
+    nameSource?: NameSource;
   }>;
   /** 어느 프로세스도 클레임하지 않은 세션 — 즉시 exited 처리 대상 (등록 grace 지난 것만) */
   exited: string[];

@@ -3,23 +3,27 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { pruneAcks, readAck, writeAck, writeFollowUpConfig } from './ack';
 import { AdapterWatcher, claudeSpec, codexSpec, findClaudeTranscript } from './adapters/watcher';
 import { EVENTS_FILE, parseHookEventLine, parseStatusLine, STATUS_FILE } from './hooks/events';
-import { installHooks, removeHooks, statusShimPath, writeShim } from './hooks/installer';
+import { installHooks, promptShimPath, removeHooks, statusShimPath, writeShim } from './hooks/installer';
+import { readInputBox } from './inputbox';
 import {
   bindingMatchesProcess,
   adoptableAttachTerminals, autoAttachTargets, containerGone, ENSURE_GRACE_MS, ensureDue, expandHome, findTmux,
   idleShellPids, ProcessMapper, reconcileSessions, tmuxRefKey, tmuxSessions,
 } from './mapper';
 import type { EnsureEntry, EnsureState, ReconcileResult, TmuxInfo } from './mapper';
+import { foregroundTty, NamePrefixer } from './renamer';
 import { SidebarProvider } from './sidebar';
 import { singleFlight, SnapshotGeneration } from './polling';
 import { StateStore } from './store';
 import { TailReader } from './tail';
-import type { HookEvent, TmuxRef } from './types';
+import type { HookEvent, NameSource, NativeStatus, SessionState, TmuxRef } from './types';
 
 const SCAN_MS = 2_000;
 const EVENTS_MS = 1_000;
+const RENAME_MS = 2_000;
 const MAP_MS = 5_000;
 const PENDING_TTL_MS = 60_000;
 const PENDING_MAX = 100;
@@ -51,6 +55,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     (key) => void focusTerminal(store, key),
     () => vscode.window.createTerminal().show(), // ＋ 새 터미널 — 세션 시작용
     (shellPid) => void focusTerminalByShellPid(shellPid),
+    (key) => void acknowledge(key),
   );
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(SidebarProvider.viewId, provider),
@@ -145,7 +150,44 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       });
     }
   };
-  const drainEvents = poll('events', doDrain);
+  const drainEvents = poll('events', async () => {
+    await doDrain();
+    // 폰·터미널에서 보낸 '확인함' — 훅이 적은 확인 시각. 지금 대기 중인 세션만 본다
+    for (const v of store.list(Date.now())) {
+      if (v.waitingSince === undefined) continue;
+      const ack = await readAck(v.sessionId);
+      if (ack) store.setAck(v.key, ack.at, ack.typed);
+    }
+  });
+
+  // 후속 대기 — 관제 세션은 표시하지 않는다
+  const isPinned = (s: SessionState): boolean => {
+    const pinned = followUpSettings().pinned;
+    return pinned !== '' && (s.tmux?.session === pinned || s.terminalName === pinned);
+  };
+  store.followUpExcluded = isPinned;
+  const prefixer = new NamePrefixer({ tmux: runTmux, readNative: readNativeBinding, foregroundTty, readInputBox, log });
+  const rename = poll('rename', () => prefixer.pass(store.list(Date.now()), followUpSettings().prefix, isPinned));
+  const acknowledge = async (key: string): Promise<void> => {
+    const s = store.find(key);
+    if (!s) return;
+    const at = Date.now();
+    store.setAck(key, at);
+    await writeAck(s.sessionId, at).catch((e) => log(`ack: ${String(e).slice(0, 120)}`));
+    void rename();
+  };
+  const saveFollowUpConfig = (): void => {
+    const { prefix, pinned } = followUpSettings();
+    void writeFollowUpConfig(prefix, pinned ? [pinned] : []).catch((e) => log(`followup.json: ${String(e).slice(0, 120)}`));
+  };
+  saveFollowUpConfig();
+  void pruneAcks(Date.now());
+  context.subscriptions.push(vscode.workspace.onDidChangeConfiguration((e) => {
+    if (!e.affectsConfiguration('aiSessions')) return;
+    saveFollowUpConfig();
+    if (e.affectsConfiguration('aiSessions.followUp')) offerPromptHook();
+    provider.refresh();
+  }));
 
   // 프로세스 ↔ 터미널 매핑 (5s)
   const doRemap = (): Promise<void> => refreshMapping(store, mapper, codexWatcher, claudeWatcher);
@@ -166,7 +208,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     await map();
     if (disposed) return;
     primed = true;
-    for (const [run, ms] of [[scan, SCAN_MS], [drainEvents, EVENTS_MS], [remap, MAP_MS]] as const) {
+    for (const [run, ms] of [[scan, SCAN_MS], [drainEvents, EVENTS_MS], [remap, MAP_MS], [rename, RENAME_MS]] as const) {
       const timer = setInterval(run, ms);
       context.subscriptions.push({ dispose: () => clearInterval(timer) });
     }
@@ -183,6 +225,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   // hook/statusline shim — 설정 파일에는 고정 경로만 기록 (확장 업그레이드로 번들 경로가 바뀌어도 불변)
   const bundled = context.asAbsolutePath(path.join('dist', 'resources', 'agent-monitor-hook.sh'));
+  const bundledPrompt = context.asAbsolutePath(path.join('dist', 'resources', 'agent-monitor-prompt.pl'));
   const bundledStatus = context.asAbsolutePath(path.join('dist', 'resources', 'agent-monitor-statusline.sh'));
   let scriptPath = '';
   let statusScript = '';
@@ -190,6 +233,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     scriptPath = await writeShim(os.homedir(), fs.readFileSync(bundled, 'utf8'));
     statusScript = statusShimPath(os.homedir());
     await fs.promises.writeFile(statusScript, fs.readFileSync(bundledStatus, 'utf8'), { mode: 0o755 });
+    await fs.promises.writeFile(promptShimPath(os.homedir()), fs.readFileSync(bundledPrompt, 'utf8'), { mode: 0o755 });
   } catch (e) {
     void vscode.window.showWarningMessage(`AI Sessions: failed to write hook shim — ${String(e)}`);
   }
@@ -213,7 +257,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   );
 
   // 첫 실행 시 hooks 설치 동의 (1회만 질문)
-  if (!context.globalState.get('hooksPrompted')) {
+  if (context.globalState.get('hooksPrompted')) offerPromptHook();
+  else {
     void context.globalState.update('hooksPrompted', true);
     void vscode.window
       .showInformationMessage(
@@ -225,12 +270,22 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       });
   }
 
+  // 접두어는 켰는데 훅이 없으면 '확인함' 이 모델로 가고, 다음 요청을 보내도 접두어가 늦게 떨어진다
+  function offerPromptHook(): void {
+    if (!followUpSettings().prefix || claudeHookInstalled('UserPromptSubmit', promptShimPath(os.homedir()))) return;
+    void vscode.window
+      .showInformationMessage('AI Sessions: the session name prefix needs one more Claude Code hook (UserPromptSubmit). Install now?', 'Install', 'Later')
+      .then((pick) => { if (pick === 'Install') void doInstall(scriptPath); });
+  }
+
   async function doInstall(script: string): Promise<void> {
     if (!script) {
       void vscode.window.showErrorMessage('AI Sessions: hook shim path is not ready.');
       return;
     }
-    const r = await installHooks(os.homedir(), script, statusScript);
+    const r = await installHooks(
+      os.homedir(), script, statusScript, followUpSettings().prefix ? promptShimPath(os.homedir()) : undefined,
+    );
     await refreshTurnTracking(store, script);
     void vscode.window.showInformationMessage(
       `AI Sessions hooks — claude: ${r.claude}, codex: ${r.codex}, statusline: ${r.statusline}. ` +
@@ -245,28 +300,35 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
  * codex는 rollout 파일 자체에 턴 이벤트가 있어 store 기본값(true) 유지.
  */
 async function refreshTurnTracking(store: StateStore, scriptPath: string): Promise<void> {
-  let reliable = false;
+  store.setTurnTracking('claude', !!scriptPath && claudeHookInstalled('Stop', scriptPath));
+}
+
+function claudeHookInstalled(event: string, command: string): boolean {
   try {
-    if (scriptPath) {
-      const raw = fs.readFileSync(path.join(os.homedir(), '.claude', 'settings.json'), 'utf8');
-      const obj = JSON.parse(raw) as {
-        hooks?: Record<string, Array<{ hooks?: Array<{ command?: string }> }>>;
-      };
-      reliable = (obj.hooks?.Stop ?? []).some((e) =>
-        (e.hooks ?? []).some((h) => h.command?.includes(scriptPath)),
-      );
-    }
+    const raw = fs.readFileSync(path.join(os.homedir(), '.claude', 'settings.json'), 'utf8');
+    const obj = JSON.parse(raw) as { hooks?: Record<string, Array<{ hooks?: Array<{ command?: string }> }>> };
+    return (obj.hooks?.[event] ?? []).some((e) => (e.hooks ?? []).some((h) => h.command?.includes(command)));
   } catch {
-    reliable = false;
+    return false;
   }
-  store.setTurnTracking('claude', reliable);
+}
+
+function followUpSettings(): { prefix: string; pinned: string } {
+  const cfg = vscode.workspace.getConfiguration('aiSessions');
+  return { prefix: cfg.get<string>('followUp.namePrefix', '').trim(), pinned: cfg.get<string>('pinnedTerminal', '') };
+}
+
+async function runTmux(args: string[]): Promise<string | undefined> {
+  const bin = findTmux();
+  if (!bin) return undefined;
+  return new Promise((resolve) => execFile(bin, args, { timeout: 2_000 }, (err, stdout) => resolve(err ? undefined : stdout)));
 }
 
 interface NativeBinding {
   sessionId: string;
-  status?: 'busy' | 'idle';
+  status?: NativeStatus;
   name?: string;
-  nameSource?: 'user' | 'derived'; // user = `claude -n <이름>`; derived = cwd 등에서 파생
+  nameSource?: NameSource;
   tmux?: string; // "session:@window.%pane" — tmux 안에서 뜬 세션 (2.1.26x+)
   startedAt?: number; // 세션 프로세스 시작 직후 기록되는 시각(ms) — PID 재사용 방어
 }
@@ -274,6 +336,33 @@ interface NativeBinding {
 /** transcript 를 못 찾은 세션 id → 마지막 조회 시각 (매 pass readdir 반복 방지) */
 const transcriptMissAt = new Map<string, number>();
 const TRANSCRIPT_MISS_RETRY_MS = 60_000;
+/** 사람의 마지막 요청을 앞부분에서 한 번 찾아본 세션 id */
+const followUpRecovered = new Set<string>();
+
+const NATIVE_DIR = path.join(os.homedir(), '.claude', 'sessions');
+const NATIVE_STATUSES: ReadonlySet<string> = new Set<NativeStatus>(['busy', 'idle', 'shell', 'waiting']);
+const NAME_SOURCES: ReadonlySet<string> = new Set<NameSource>(['user', 'hook', 'derived']);
+
+/** 세션 파일 하나 — 없거나 쓰는 중이거나 형식이 다르면 undefined */
+async function readNativeBinding(pid: number): Promise<NativeBinding | undefined> {
+  try {
+    const d = JSON.parse(await fs.promises.readFile(path.join(NATIVE_DIR, `${pid}.json`), 'utf8')) as {
+      pid?: number; sessionId?: string; status?: string; name?: string; nameSource?: string; tmux?: string;
+      startedAt?: number;
+    };
+    if (d.pid !== pid || typeof d.sessionId !== 'string') return undefined;
+    return {
+      sessionId: d.sessionId,
+      status: NATIVE_STATUSES.has(d.status ?? '') ? d.status as NativeStatus : undefined,
+      name: typeof d.name === 'string' && d.name.length > 0 ? d.name : undefined,
+      nameSource: NAME_SOURCES.has(d.nameSource ?? '') ? d.nameSource as NameSource : undefined,
+      tmux: typeof d.tmux === 'string' && d.tmux.length > 0 ? d.tmux : undefined,
+      startedAt: typeof d.startedAt === 'number' ? d.startedAt : undefined,
+    };
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Claude Code가 직접 기록하는 세션 상태 파일 (~/.claude/sessions/<pid>.json, v2.1.206+)
@@ -281,33 +370,11 @@ const TRANSCRIPT_MISS_RETRY_MS = 60_000;
  */
 async function readNativeBindings(): Promise<Map<number, NativeBinding>> {
   const map = new Map<number, NativeBinding>();
-  const dir = path.join(os.homedir(), '.claude', 'sessions');
-  let entries: string[] = [];
-  try {
-    entries = await fs.promises.readdir(dir);
-  } catch {
-    return map; // 구버전 Claude Code — 디렉토리 없음
-  }
-  for (const name of entries) {
-    if (!name.endsWith('.json')) continue;
-    try {
-      const d = JSON.parse(await fs.promises.readFile(path.join(dir, name), 'utf8')) as {
-        pid?: number; sessionId?: string; status?: string; name?: string; nameSource?: string; tmux?: string;
-        startedAt?: number;
-      };
-      if (typeof d.pid === 'number' && typeof d.sessionId === 'string') {
-        map.set(d.pid, {
-          sessionId: d.sessionId,
-          status: d.status === 'busy' || d.status === 'idle' ? d.status : undefined,
-          name: typeof d.name === 'string' && d.name.length > 0 ? d.name : undefined,
-          nameSource: d.nameSource === 'user' || d.nameSource === 'derived' ? d.nameSource : undefined,
-          tmux: typeof d.tmux === 'string' && d.tmux.length > 0 ? d.tmux : undefined,
-          startedAt: typeof d.startedAt === 'number' ? d.startedAt : undefined,
-        });
-      }
-    } catch {
-      // 손상/쓰는 중 — 무시
-    }
+  // 구버전 Claude Code 는 디렉토리가 없다
+  for (const file of await fs.promises.readdir(NATIVE_DIR).catch(() => [])) {
+    const pid = Number(file.match(/^(\d+)\.json$/)?.[1]);
+    const binding = pid ? await readNativeBinding(pid) : undefined;
+    if (binding) map.set(pid, binding);
   }
   return map;
 }
@@ -656,6 +723,14 @@ async function refreshMapping(
       nativeStatus: c.nativeStatus ?? null, // 파일 없으면 해제 (stale 상태 잔류 방지)
       name: c.name ?? null, nameSource: c.nameSource ?? null,
     });
+  }
+  // 사람의 마지막 요청이 부트스트랩 창 밖인 세션 — 답을 마치고 쉬는 것만, 세션당 한 번 앞부분을 뒤져 채운다
+  for (const c of r.claims) {
+    const cur = store.find(c.key);
+    if (cur?.agent !== 'claude' || cur.lastHumanAt !== undefined || c.nativeStatus !== 'idle') continue;
+    if (followUpRecovered.has(cur.sessionId)) continue;
+    followUpRecovered.add(cur.sessionId);
+    void claudeWatcher.recoverFollowUp(cur.filePath).catch((e) => log(`follow-up recover: ${String(e).slice(0, 120)}`));
   }
   // 어느 프로세스도 클레임하지 않은 세션 = 프로세스 소멸 — 즉시 exited
   // (카드 수 = 살아있는 agent 프로세스 수 불변식. 유령 카드의 근본 수정)

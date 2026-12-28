@@ -1,5 +1,9 @@
 export type AgentKind = 'claude' | 'codex';
 export type Status = 'running' | 'approval' | 'idle' | 'exited';
+/** Claude Code 가 세션 파일에 쓰는 상태. shell = 턴은 끝났고 백그라운드 명령이 도는 중, waiting = 질문·승인 창을 띄우고 답을 기다리는 중 */
+export type NativeStatus = 'busy' | 'idle' | 'shell' | 'waiting';
+/** user = `claude -n`·`/rename`, hook = UserPromptSubmit 훅의 sessionTitle, derived = 자동 */
+export type NameSource = 'user' | 'hook' | 'derived';
 export type MappingConfidence = 'exact' | 'heuristic' | 'none';
 
 /** tmux 안에서 도는 프로세스의 위치 */
@@ -30,6 +34,9 @@ export interface SessionFields {
   approvalAt?: number;
   stoppedAt?: number;
   turnStartedAt?: number;   // claude=사용자 프롬프트, codex=task_started (라인 자체 timestamp)
+  // 후속 대기 판정용 (followup.ts) — 사람이 마지막으로 한 일(요청·Esc)과, 사람에게 온 마지막 답의 시각
+  lastHumanAt?: number;
+  lastReplyAt?: number;
 }
 
 export interface SessionState extends Required<Pick<SessionFields, 'lastActivityAt'>> {
@@ -60,9 +67,13 @@ export interface SessionState extends Required<Pick<SessionFields, 'lastActivity
   hookPid?: number;         // 훅 이벤트 유래 pid 힌트 (매핑 검증용 — mapper가 생사 확인 후에만 신뢰)
   processAlive?: boolean;   // undefined = 미확인(외부)
   busy?: boolean;           // 프로세스 트리 CPU 사용 중 — 긴 도구/사고(작업중) vs Esc 중단(대기) 판별
-  nativeStatus?: 'busy' | 'idle'; // Claude Code 자체 상태(~/.claude/sessions/<pid>.json) — 있으면 최우선
+  nativeStatus?: NativeStatus; // Claude Code 자체 상태(~/.claude/sessions/<pid>.json) — 있으면 최우선
+  lastHumanAt?: number;
+  lastReplyAt?: number;
+  ackAt?: number;           // 「확인함」을 누르거나 보낸 시각 (ack.ts 파일에서 복원)
+  ackTyped?: boolean;       // 입력창에 쳐서 보낸 확인함 — 터미널이면 글자가 입력창에 남는다
   name?: string;            // Claude Code 세션 이름(`claude -n <이름>` 또는 파생) — 네이티브 바인딩
-  nameSource?: 'user' | 'derived'; // user 만 카드에 고정 이름 줄로 표시
+  nameSource?: NameSource;  // user·hook 만 카드에 고정 이름 줄로 표시
   everAlive?: boolean;      // 이번 확장 수명 중 생존 확인된 적 있음 (부트스트랩 유령 즉시 제거용)
   mapping: MappingConfidence;
   parentKey?: string;       // 부모 세션 key (다른 agent 프로세스가 띄운 서브에이전트)
@@ -88,5 +99,6 @@ export interface HookEvent {
 
 export interface SessionView extends SessionState {
   status: Status;
+  waitingSince?: number;    // 답이 왔는데 사람이 후속을 안 한 세션 — 그 답이 온 시각
   children?: SessionView[]; // 서브에이전트 세션 (1단계만 — children의 children은 항상 undefined)
 }

@@ -2,7 +2,7 @@
   "name": "simplest-ai-sessions",
   "displayName": "Simplest AI Sessions",
   "description": "The simplest AI session manager for VS Code — a local, passive monitor for Claude Code & Codex CLI sessions. No API keys, no LLM calls.",
-  "version": "0.5.5",
+  "version": "0.6.0",
   "publisher": "cj-amaze",
   "private": true,
   "license": "MIT",
@@ -107,6 +107,11 @@
           "type": "string",
           "default": "",
           "description": "Terminal name that always gets badge #1 and sorts first (e.g. your control session's tmux attach terminal). When set, other terminals are numbered from 2 so #1 never moves."
+        },
+        "aiSessions.followUp.namePrefix": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Marks sessions that answered and are waiting for your next request in their **name** too, so the mark shows in the claude.ai / phone session list (e.g. `[대기]`). Empty = card mark only. Claude Code sessions inside tmux only: the extension types `/rename` into the session, and only while its input box is empty. Needs the prompt hook — run **AI Sessions: Install hooks** after setting this. The `#aiSessions.pinnedTerminal#` session is never marked."
         },
         "aiSessions.startupLayout.closeIdleTerminals": {
           "type": "boolean",

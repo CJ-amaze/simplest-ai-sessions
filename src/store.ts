@@ -1,7 +1,8 @@
 import { REGISTER_GRACE_MS } from './mapper';
+import { waitingSince } from './followup';
 import { computeStatus } from './status';
 import type {
-  AgentKind, HookEvent, MappingConfidence, SessionPatch, SessionState, SessionView, TmuxRef,
+  AgentKind, HookEvent, MappingConfidence, NameSource, NativeStatus, SessionPatch, SessionState, SessionView, TmuxRef,
 } from './types';
 
 export const PRUNE_AFTER_MS = 5 * 60_000;
@@ -24,6 +25,8 @@ export class StateStore {
   // 턴 종료 신호 신뢰도: codex는 rollout 파일 자체에 턴 이벤트가 있어 기본 신뢰,
   // claude는 Stop 훅 설치가 확인되어야 신뢰 (미설치 degraded 모드에서 영구 running 방지)
   private turnTracking: Record<AgentKind, boolean> = { claude: false, codex: true };
+  /** 후속 대기 표시에서 뺄 세션(관제 세션) — extension 이 설정으로 주입 */
+  followUpExcluded: (s: SessionState) => boolean = () => false;
 
   setTurnTracking(agent: AgentKind, reliable: boolean): void {
     if (this.turnTracking[agent] === reliable) return;
@@ -48,7 +51,7 @@ export class StateStore {
     }
     // 파일·훅 다중 소스가 병합되는 시각 필드는 뒤로 가지 않음 (예: 과거 Esc 마커 재발행이
     // 더 새로운 훅 stop을 덮어쓰지 않도록)
-    for (const k of ['stoppedAt', 'approvalAt', 'turnStartedAt', 'lastWorkAt'] as const) {
+    for (const k of ['stoppedAt', 'approvalAt', 'turnStartedAt', 'lastWorkAt', 'lastHumanAt', 'lastReplyAt'] as const) {
       const nv = p.fields[k];
       const old = base[k];
       if (nv !== undefined && old !== undefined && nv < old) next[k] = old;
@@ -114,9 +117,9 @@ export class StateStore {
       tmux?: TmuxRef | null;     // null = tmux 경유 아님 → 해제
       parentKey?: string | null;
       busy?: boolean;
-      nativeStatus?: 'busy' | 'idle' | null; // null = 파일 사라짐 → 해제
+      nativeStatus?: NativeStatus | null; // null = 파일 사라짐 → 해제
       name?: string | null;                   // 네이티브 세션 이름. null = 해제
-      nameSource?: 'user' | 'derived' | null;
+      nameSource?: NameSource | null;
     },
     now: number = Date.now(),
   ): void {
@@ -153,6 +156,15 @@ export class StateStore {
         s.everAlive = true;
       }
     }
+    this.emit();
+  }
+
+  /** 「확인함」 — 그때까지 온 답은 본 것으로 친다. 뒤로 가지 않는다 */
+  setAck(key: string, at: number, typed = false): void {
+    const s = this.sessions.get(key);
+    if (!s || (s.ackAt ?? 0) >= at) return;
+    s.ackAt = at;
+    s.ackTyped = typed;
     this.emit();
   }
 
@@ -283,7 +295,9 @@ export class StateStore {
       // 외부 세션(processAlive undefined)이 시간 경과로 exited 판정되면 exitedAt 물질화
       // — 물질화하지 않으면 prune 대상이 되지 못해 영구 잔류함
       if (status === 'exited' && s.exitedAt === undefined) s.exitedAt = now;
-      views.push({ ...s, status });
+      views.push({
+        ...s, status, waitingSince: this.followUpExcluded(s) ? undefined : waitingSince({ ...s, status }),
+      });
     }
     // 서브에이전트 그룹핑: parentKey가 "최상위(자신은 부모 없음)" 세션을 가리킬 때만 자식으로
     // 편입 (1단계 강제 — 사이클/다단계는 최상위로 승격되어 재귀 불가)
@@ -299,6 +313,7 @@ export class StateStore {
     const top = views.filter((v) => !isChild(v));
     for (const parent of top) {
       const kids = views.filter((c) => isChild(c) && c.parentKey === parent.key).sort(stable);
+      for (const kid of kids) kid.waitingSince = undefined; // 서브에이전트의 답은 부모 세션이 받는다
       if (kids.length > 0) parent.children = kids;
     }
     top.sort(stable);
